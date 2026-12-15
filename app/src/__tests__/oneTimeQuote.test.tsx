@@ -2,8 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 // Quote one-time (orden 162, D-350 (4)): editor, vista del portal y Accounts.
 let mockAccess: { isSuperAdmin: boolean; permissions: Set<string> } = { isSuperAdmin: true, permissions: new Set() };
+const mockPush = jest.fn();
+jest.mock('@/lib/contractApi', () => ({}));
+jest.mock('@/lib/leadsApi', () => ({}));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ replace: jest.fn(), push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void | (() => void)) => {
     const { useEffect } = require('react');
@@ -24,10 +27,12 @@ const mockFetch = jest.fn();
 const mockEnsure = jest.fn();
 const mockSave = jest.fn();
 const mockSend = jest.fn();
+const mockPreview = jest.fn();
 jest.mock('@/lib/quotesApi', () => ({
   fetchOneTimeQuote: (...a: unknown[]) => mockFetch(...a),
   ensureOneTimeQuote: (...a: unknown[]) => mockEnsure(...a),
   saveOneTimeQuote: (...a: unknown[]) => mockSave(...a),
+  previewOneTimeQuote: (...a: unknown[]) => mockPreview(...a),
   sendQuote: (...a: unknown[]) => mockSend(...a),
   newQuoteVersion: jest.fn(),
 }));
@@ -65,7 +70,7 @@ describe('Editor del quote one-time', () => {
     mockFetch.mockResolvedValueOnce({ ok: true, data: { ...base, quoteId: null, versions: [] } });
     mockEnsure.mockResolvedValue({ ok: true, data: 'q1' });
     await render(<OneTimeQuoteEditor siteId="s1" />);
-    expect(await screen.findByLabelText('Precio (total)')).toBeTruthy();
+    expect(await screen.findByText('Servicios')).toBeTruthy();
     expect(mockEnsure).toHaveBeenCalledWith('s1');
     expect(screen.getByText('Fecha del servicio')).toBeTruthy();
     expect(screen.getByText('Hora del servicio')).toBeTruthy();
@@ -77,7 +82,7 @@ describe('Editor del quote one-time', () => {
   it('Enviar quote pide los datos; con ellos guarda y envía', async () => {
     await render(<OneTimeQuoteEditor siteId="s1" />);
     await fireEvent.press(await screen.findByText('Enviar quote'));
-    expect(screen.getByText('Escribe el precio total.')).toBeTruthy();
+    expect(mockSave).not.toHaveBeenCalled();
     expect(screen.getByText('Elige la fecha del servicio.')).toBeTruthy();
     expect(mockSend).not.toHaveBeenCalled();
     mockFetch.mockResolvedValue({
@@ -87,7 +92,31 @@ describe('Editor del quote one-time', () => {
     await render(<OneTimeQuoteEditor siteId="s1" />);
     await fireEvent.press((await screen.findAllByText('Enviar quote'))[0]);
     await waitFor(() => expect(mockSend).toHaveBeenCalledWith('v1'));
-    expect(mockSave.mock.calls[0][1]).toMatchObject({ price: 480, date: '2026-11-28', time: '09:00', scope: 'Move-out' });
+    expect(mockSave.mock.calls[0][1]).toMatchObject({ lines: { services: [{ amount: 480, taxable: false }] }, date: '2026-11-28', time: '09:00', scope: 'Move-out' });
+  });
+
+  it('previsualiza el desglose y el alcance completo sin enviar y conserva el PDF anterior', async () => {
+    const scope = 'Servicio detallado. '.repeat(60) + 'Fin';
+    const lines = {
+      services: [{ label: 'Limpieza', amount: 500, taxable: true }],
+      addons: [{ label: 'Ventanas', amount: 100, taxable: false }],
+      discounts: [{ label: 'Oferta', kind: 'percent', value: 10 }],
+    };
+    mockFetch.mockResolvedValue({ ok: true, data: { ...base, residential: false, versions: [
+      { ...draft, version: '1.1', lines, scope, serviceDate: '2026-12-20', serviceTime: '13:30' },
+      { ...draft, id: 'v0', status: 'sent', pdfPath: 'q/v0/quote-1.0.pdf' },
+    ] } });
+    mockPreview.mockResolvedValue('q/v1/quote-preview.pdf');
+    await render(<OneTimeQuoteEditor siteId="s1" />);
+    expect(await screen.findByText('$567.00')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Vista previa · PDF'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({
+      params: expect.objectContaining({ path: 'q/v1/quote-preview.pdf', download: '1' }),
+    })));
+    expect(mockSave.mock.calls[0][1]).toMatchObject({ lines, scope });
+    expect(mockSend).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText(/PDF.*1\.0/));
+    expect(mockPush.mock.calls[1][0].params.path).toBe('q/v0/quote-1.0.pdf');
   });
 
   it('quien solo ve no edita ni envía', async () => {

@@ -80,7 +80,61 @@ type Context = {
   language: "es" | "en";
 };
 
-function draftFrom(v: QuoteVersion): Draft {
+export function lineActions(draft: Draft | null, setDraft: (d: Draft) => void, residential = false) {
+  function setLines(lines: QuoteLines, amounts?: Record<string, string>) {
+    if (!draft) return;
+    setDraft({ ...draft, lines, amounts: amounts ?? draft.amounts });
+  }
+
+  function addLine(sec: keyof QuoteLines, label = "") {
+    if (!draft) return;
+    const lines = { ...draft.lines };
+    if (sec === "discounts")
+      lines.discounts = [
+        ...lines.discounts,
+        { label, kind: "amount", value: null },
+      ];
+    else lines[sec] = [...lines[sec], { label, amount: null, taxable: !residential }];
+    setLines(lines);
+  }
+
+  function removeLine(sec: keyof QuoteLines, i: number) {
+    if (!draft) return;
+    const lines = {
+      ...draft.lines,
+      [sec]: draft.lines[sec].filter((_, j) => j !== i),
+    } as QuoteLines;
+    // Los montos escritos se reordenan con los renglones.
+    const amounts: Record<string, string> = {};
+    for (const [k, v] of Object.entries(draft.amounts)) {
+      const [s, n] = k.split(".");
+      const idx = Number(n);
+      if (s !== sec) amounts[k] = v;
+      else if (idx < i) amounts[k] = v;
+      else if (idx > i) amounts[`${s}.${idx - 1}`] = v;
+    }
+    setLines(lines, amounts);
+  }
+
+  function setAmount(sec: keyof QuoteLines, i: number, text: string) {
+    if (!draft) return;
+    const lines = { ...draft.lines };
+    const value = parseAmount(text);
+    if (sec === "discounts")
+      lines.discounts = lines.discounts.map((d, j) =>
+        j === i ? { ...d, value } : d,
+      );
+    else
+      lines[sec] = lines[sec].map((l, j) =>
+        j === i ? { ...l, amount: value } : l,
+      );
+    setLines(lines, { ...draft.amounts, [`${sec}.${i}`]: text });
+  }
+
+  return { addLine, removeLine, setAmount };
+}
+
+export function draftFrom(v: QuoteVersion): Draft {
   const amounts: Record<string, string> = {};
   (["services", "addons"] as const).forEach((sec) =>
     v.lines[sec].forEach(
@@ -218,55 +272,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
 
   if (!canSee) return <Redirect href="/" />;
 
-  function setLines(lines: QuoteLines, amounts?: Record<string, string>) {
-    if (!draft) return;
-    setDraft({ ...draft, lines, amounts: amounts ?? draft.amounts });
-  }
-
-  function addLine(sec: keyof QuoteLines, label = "") {
-    if (!draft) return;
-    const lines = { ...draft.lines };
-    if (sec === "discounts")
-      lines.discounts = [
-        ...lines.discounts,
-        { label, kind: "amount", value: null },
-      ];
-    else lines[sec] = [...lines[sec], { label, amount: null, taxable: true }];
-    setLines(lines);
-  }
-
-  function removeLine(sec: keyof QuoteLines, i: number) {
-    if (!draft) return;
-    const lines = {
-      ...draft.lines,
-      [sec]: draft.lines[sec].filter((_, j) => j !== i),
-    } as QuoteLines;
-    // Los montos escritos se reordenan con los renglones.
-    const amounts: Record<string, string> = {};
-    for (const [k, v] of Object.entries(draft.amounts)) {
-      const [s, n] = k.split(".");
-      const idx = Number(n);
-      if (s !== sec) amounts[k] = v;
-      else if (idx < i) amounts[k] = v;
-      else if (idx > i) amounts[`${s}.${idx - 1}`] = v;
-    }
-    setLines(lines, amounts);
-  }
-
-  function setAmount(sec: keyof QuoteLines, i: number, text: string) {
-    if (!draft) return;
-    const lines = { ...draft.lines };
-    const value = parseAmount(text);
-    if (sec === "discounts")
-      lines.discounts = lines.discounts.map((d, j) =>
-        j === i ? { ...d, value } : d,
-      );
-    else
-      lines[sec] = lines[sec].map((l, j) =>
-        j === i ? { ...l, amount: value } : l,
-      );
-    setLines(lines, { ...draft.amounts, [`${sec}.${i}`]: text });
-  }
+  const { addLine, removeLine, setAmount } = lineActions(draft, setDraft);
 
   async function save(): Promise<boolean> {
     if (!draft || !latest) return false;
@@ -767,7 +773,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
   );
 }
 
-function Totals({
+export function Totals({
   q,
   totals,
   taxRate,
@@ -813,7 +819,8 @@ function Totals({
 }
 
 /** Armado (D-077): tres secciones; cada renglón con nombre, monto y Gravable (descuentos: Monto o %), papelera y sugerencias. */
-function Builder({
+export function Builder({
+  residential = false,
   q,
   draft,
   setDraft,
@@ -825,6 +832,7 @@ function Builder({
   setAmount,
 }: {
   q: ReturnType<typeof useQuoteStrings>;
+  residential?: boolean;
   draft: Draft;
   setDraft: (d: Draft) => void;
   suggest: Suggestions;
@@ -936,6 +944,7 @@ function Builder({
                   <View style={styles.inline}>
                     <AppText size={sample.noteSize}>{q.taxable}</AppText>
                     <Switch
+                      disabled={residential}
                       value={"taxable" in line ? line.taxable : false}
                       accessibilityLabel={`${q.taxable} · ${label}`}
                       onChange={(v) => {

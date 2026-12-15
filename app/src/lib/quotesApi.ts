@@ -321,12 +321,12 @@ export async function ensureOneTimeQuote(siteId: string): Promise<ApiResult<stri
 
 export async function saveOneTimeQuote(
   versionId: string,
-  f: { price: number | null; date: string | null; time: string | null; scope: string; validDays: number; recipients: string[] },
+  f: { lines: QuoteLines; date: string | null; time: string | null; scope: string; validDays: number; recipients: string[] },
 ): Promise<ApiResult<null>> {
   try {
-    const { error } = await supabase.rpc('save_one_time_quote', {
+    const { error } = await supabase.rpc('save_one_time_lines', {
       p_version: versionId,
-      p_price: f.price,
+      p_lines: linesForSave(f.lines),
       p_date: f.date,
       p_time: f.time,
       p_scope: f.scope.trim() || null,
@@ -338,4 +338,13 @@ export async function saveOneTimeQuote(
   } catch {
     return { ok: false, reason: 'network' };
   }
+}
+
+export async function previewOneTimeQuote(versionId: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('send-quote', {
+      body: { preview_version_id: versionId },
+    });
+    return !error && typeof data?.path === 'string' ? data.path : null;
+  } catch { return null; }
 }

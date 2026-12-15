@@ -57,6 +57,7 @@ Valores vigentes de la identidad visual. Cada uno viene de una elección del due
 | Ventas: datos del área | Campo desplegable Tipo y campos de texto Nombre, Pedido especial y Notas | D-074 | ronda 8 |
 | Ventas: frecuencia | Campo desplegable de tipo y debajo los 7 botones de día y la línea de veces por semana | D-075 | ronda 8 |
 | Ventas: armado del quote | Secciones Servicios, Add-ons y Descuentos; renglón con nombre, monto e interruptor Gravable; al final Subtotal, Tax (sobre lo gravable) y Total mensual | D-077 | [`ronda-09-pendientes-y-listas.md`](../surveys/ronda-09-pendientes-y-listas.md) |
+| Ventas: One-Time | Mismo armado D-077 y D-251, total único, fecha, hora, alcance, vista previa y descarga PDF | D-354 | [Referencia](../surveys/one-time-builder.html) |
 | Ventas: sitio al agendar | Campo desplegable de sitio arriba; después calendario y hora | D-078 | ronda 9 |
 | Ventas: lead perdido | Campo desplegable de motivo, nota opcional y botón Marcar como perdido | D-079 | ronda 9 |
 | Ventas: frecuencia más abierta | Tipo Otra con campo de texto libre "Describe la frecuencia" | D-080 | ronda 9 |
