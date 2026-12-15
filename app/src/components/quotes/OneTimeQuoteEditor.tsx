@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Chip } from '../Chip';
 import { FormScroll } from '../FormScroll';
 import { DateField, TimeField, type Clock } from '../PickerField';
 import { TopBar } from '../TopBar';
+import { Builder, Totals, lineActions, draftFrom } from './QuoteEditor';
 import { clock12 } from './QuoteView';
 import { useQuoteStrings } from '@/i18n/useQuoteStrings';
 import { useSalesStrings } from '@/i18n/useSalesStrings';
@@ -20,7 +21,7 @@ import {
   SCOPE_MAX,
   money,
   oneTimeFormFrom,
-  parseAmount,
+  computeTotals, validateLines,
   quoteActions,
   shortDate,
   statusTone,
@@ -29,7 +30,7 @@ import {
   type OneTimeForm,
 } from '@/lib/quoteRules';
 import {
-  ensureOneTimeQuote,
+  previewOneTimeQuote, ensureOneTimeQuote,
   fetchOneTimeQuote,
   newQuoteVersion,
   saveOneTimeQuote,
@@ -51,6 +52,9 @@ const fromClock = (c: Clock) => `${String(c.hours).padStart(2, '0')}:${String(c.
  * extra (sin SOW) y el cliente acepta o rechaza en el portal.
  */
 export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<ReturnType<typeof draftFrom> | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
   const goBack = useGoBack();
   const { colors } = useTheme();
   const strings = useStrings();
@@ -79,6 +83,24 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
     }
     setFailed(false);
     setData(r.data);
+    const v = r.data.versions[0];
+    const next = v ? draftFrom(v) : null;
+    if (next) {
+      // Legacy drafts copied the first 200 characters of scope into one generated service.
+      const [first] = next.lines.services;
+      if (first?.label === 'One-time service' && first.description &&
+          first.description === v.scope?.slice(0, 200) && next.lines.services.length === 1) {
+        next.lines = { ...next.lines, services: [{ ...first, description: '' }] };
+      }
+      if (r.data.residential) {
+        next.taxRate = '0';
+        next.lines = { ...next.lines,
+          services: next.lines.services.map(l => ({ ...l, taxable: false })),
+          addons: next.lines.addons.map(l => ({ ...l, taxable: false })) };
+      }
+    }
+    setDraft(next);
+    setShowErrors(false);
     setForm(oneTimeFormFrom(r.data.versions[0] ?? null));
   }, [siteId, canEdit]);
 
@@ -92,15 +114,38 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
   const actions = quoteActions(latest, { edit: canEdit, send: canSend });
   const set = <K extends keyof OneTimeForm>(k: K, v: OneTimeForm[K]) => form && setForm({ ...form, [k]: v });
 
+  const totals = draft && computeTotals(draft.lines, Number(draft.taxRate));
+  const invalid = draft && validateLines(draft.lines);
+  function openPdf(path: string, version: string) {
+    router.push({ pathname: '/viewer', params: { source: 'quote-file', path, title: q.version(version),
+      fileName: `Cid Clean - Quote ${data?.quoteNumber ?? ''} v${version}.pdf`, download: '1' } });
+  }
+
+  function ready() {
+    setShowErrors(true);
+    if (!form || !totals || !invalid) return false;
+    const found = validateOneTime({ ...form, price: String(totals.total) });
+    setErrors(found);
+    return !invalid.noService && !invalid.lines.size && !Object.keys(found).length;
+  }
+
+  async function preview() {
+    if (busy || !latest || !ready()) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (!await save()) return;
+      const path = await previewOneTimeQuote(latest.id);
+      if (path) openPdf(path, latest.version);
+      else setNotice({ tone: 'error', text: q.errorSave });
+    } finally { setBusy(false); }
+  }
+
   async function save(): Promise<boolean> {
-    if (!latest || !form) return false;
-    const price = form.price.trim() ? parseAmount(form.price) : null;
-    if (form.price.trim() && price === null) {
-      setErrors({ price: true });
-      return false;
-    }
+    setShowErrors(true);
+    if (!latest || !form || !draft || invalid?.lines.size) return false;
     const r = await saveOneTimeQuote(latest.id, {
-      price,
+      lines: draft.lines,
       date: form.date,
       time: form.time,
       scope: form.scope,
@@ -124,16 +169,14 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
 
   async function onSend() {
     if (busy || !latest || !form) return;
-    const found = validateOneTime(form);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (actions.edit && !ready()) return;
     if (!latest.contactEmail && latest.recipients.length === 0) {
       setNotice({ tone: 'error', text: q.oneTime.noEmail });
       return;
     }
     setBusy(true);
     setNotice(null);
-    if (!(await save())) {
+    if (actions.edit && !(await save())) {
       setBusy(false);
       return;
     }
@@ -195,15 +238,17 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
             {latest.scope ? <AppText size={14}>{latest.scope}</AppText> : null}
           </View>
         ) : null}
-        {form && actions.edit ? (
+        {data?.versions.map(v => v.pdfPath ? (
+          <AppButton key={v.id} label={q.viewPdf + ' · ' + q.version(v.version)} variant="outline"
+            onPress={() => openPdf(v.pdfPath!, v.version)} />
+        ) : null)}
+        {form && actions.edit && draft && totals ? (
           <>
-            <AppField
-              label={q.oneTime.price}
-              value={form.price}
-              onChangeText={(v) => set('price', v)}
-              keyboardType="decimal-pad"
-              error={errors.price ? q.oneTime.errorPrice : null}
-            />
+            <Builder q={q} draft={draft} setDraft={setDraft} residential={data?.residential}
+              suggest={{ services: [], addons: [], discounts: [] }} showErrors={showErrors} errors={invalid}
+              {...lineActions(draft, setDraft, data?.residential)} />
+            <Totals q={q} totals={totals} taxRate={draft.taxRate} once />
+            {errors.price && !invalid?.noService ? <AppAlert tone="error" text={q.oneTime.errorPrice} /> : null}
             <DateField
               label={q.oneTime.date}
               value={form.date}
@@ -247,6 +292,7 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
             {notice.text}
           </AppText>
         ) : null}
+        {actions.edit ? <AppButton label={q.preview + ' · PDF'} variant="outline" onPress={() => void preview()} disabled={busy} /> : null}
         {actions.edit ? <AppButton label={q.saveDraft} variant="outline" onPress={() => void onSave()} disabled={busy} /> : null}
         {actions.send ? <AppButton label={q.oneTime.send} onPress={() => void onSend()} disabled={busy} /> : null}
         {actions.resend ? <AppButton label={q.resend} variant="outline" onPress={() => void onResend()} disabled={busy} /> : null}

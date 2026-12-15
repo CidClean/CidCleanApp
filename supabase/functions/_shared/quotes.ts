@@ -283,6 +283,7 @@ export type PdfData = {
   /** Quote de extra (D-238): total de una vez y fecha del servicio en vez de la frecuencia. */
   extra?: boolean;
   service_date?: string | null;
+  scope?: string | null;
   /** Contacto del sitio (migración 20261027000012) y hora de la visita si existe. */
   contact_name?: string | null;
   visit_time?: string | null;
@@ -381,6 +382,11 @@ export async function pdfQuote(d: PdfData): Promise<Uint8Array> {
     filas,
     { total: [`${d.extra ? t.totalOnce : t.total} (${p.included})`, money(d.total)], boldFirst: true },
   );
+
+  if (d.scope?.trim()) {
+    D.seccion(l === 'es' ? 'Alcance del servicio' : 'Scope of work');
+    D.parrafo(d.scope.trim());
+  }
 
   // "How to accept".
   D.y -= 4;

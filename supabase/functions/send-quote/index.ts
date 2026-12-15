@@ -22,6 +22,15 @@ async function enviarATodos(destinos: string[], d: QuoteMail, pdf: Uint8Array | 
   const adjuntos = pdf ? [{ filename: nombre, content: pdf }] : [];
   let enviados = 0;
   for (const to of destinos) if (await enviarCorreo(to, m, adjuntos)) enviados++;
+  // Una copia por envío, sin alterar el resultado de los destinatarios.
+  const copia = 'info@cidclean.com';
+  if (enviados > 0 && !destinos.some(to => to.trim().toLowerCase() === copia)) {
+    try {
+      if (!await enviarCorreo(copia, m, adjuntos)) console.error('Quote copy rejected');
+    } catch {
+      console.error('Quote copy failed');
+    }
+  }
   return { sent: enviados, failed: destinos.length - enviados };
 }
 
@@ -38,11 +47,29 @@ function datosCorreo(x: any, expires: string, link: string): QuoteMail {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return responder(405, { error: 'method_not_allowed' });
-  let body: { version_id?: string; resend?: boolean; sow_preview?: boolean };
+  let body: { preview_version_id?: string; version_id?: string; resend?: boolean; sow_preview?: boolean };
   try {
     body = await req.json();
   } catch {
     return responder(400, { error: 'invalid' });
+  }
+  // A preview request deliberately omits version_id so older deployments reject it.
+  if ('preview_version_id' in body) {
+    const id = body.preview_version_id;
+    if (!id || !UUID.test(id)) return responder(400, { error: 'invalid' });
+    const { data, error } = await clienteDeQuienLlama(req).rpc('preview_one_time_quote', { p_version: id });
+    if (error || !data) {
+      const e = errorDeBase(error?.code);
+      return responder(e.status, { error: e.error });
+    }
+    try {
+      const pdf = await pdfQuote({ ...data, language: lang(data.language), sent_at: new Date().toISOString() });
+      const path = `${data.quote_id}/${id}/quote-preview.pdf`;
+      const up = await clienteDeServicio().storage.from('quote-files').upload(path, pdf,
+        { contentType: 'application/pdf', cacheControl: '0', upsert: true });
+      if (!up.error) return responder(200, { path });
+    } catch { /* Keep server details private. */ }
+    return responder(500, { error: 'server_error' });
   }
   if (!body.version_id || !UUID.test(body.version_id)) return responder(400, { error: 'invalid' });
   const quien = clienteDeQuienLlama(req);
