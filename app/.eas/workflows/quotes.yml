@@ -1,0 +1,12 @@
+name: CidClean Android
+jobs:
+  update:
+    type: update
+    environment: preview
+    params:
+      platform: android
+      channel: preview
+      message: Aceptación verbal de quotes
+    hooks:
+      before_update:
+        - run: test -n "$EXPO_PUBLIC_SUPABASE_KEY" && test "$EXPO_PUBLIC_SUPABASE_URL" = "https://noammaqhtdfgbheeiugo.supabase.co"
