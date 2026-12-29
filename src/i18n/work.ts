@@ -40,6 +40,8 @@ export const workEs = {
   duration: 'Duración', // D-200 (D-231: en horas)
   staff: 'Personal', // APROBADO (D-055)
   weekHours: (h: string) => `${h} esta semana`, // D-200 (solo para quien programa; el staff no lo ve, D-223)
+  pendingTime: "Hora por definir",
+  overlap: "Horario superpuesto",
   warn28: (names: string) => `${names}: 28 h o más esta semana.`, // D-200 (D-214: aviso desde 28 h)
   over32: (name: string) => `${name} pasaría de 32 h esta semana: no se puede programar.`, // D-200 (D-214)
   save: 'Guardar', // APROBADO (D-052)
@@ -206,6 +208,8 @@ export const workEn: WorkStrings = {
   duration: 'Length',
   staff: 'Staff',
   weekHours: (h: string) => `${h} this week`,
+  pendingTime: "Time TBD",
+  overlap: "Overlapping shift",
   warn28: (names: string) => `${names}: 28 h or more this week.`,
   over32: (name: string) => `${name} would go over 32 h this week: can't be scheduled.`,
   save: 'Save',

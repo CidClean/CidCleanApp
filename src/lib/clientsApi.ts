@@ -125,7 +125,14 @@ export const fetchJobsites = (clientId?: string) =>
     if (clientId) q = q.eq('client_id', clientId);
     const { data, error } = await q;
     if (error) return { ok: false, reason: failureFrom(error.code, error.message) };
-    return { ok: true, data: (data as unknown as JobsiteRow[]).map(rowToJobsite) };
+    const jobsites = (data as unknown as JobsiteRow[]).map(rowToJobsite);
+    if (jobsites.some(j => j.oneTime)) {
+      const result = await supabase.rpc('service_closures');
+      if (result.error) return { ok:false, reason:failureFrom(result.error.code,result.error.message) };
+      const closed = new Set(result.data as string[]);
+      for (const j of jobsites) j.servicesClosed=closed.has(j.id);
+    }
+    return { ok: true, data: jobsites };
   });
 
 /** D-241: ids de los jobsites de clientes "Previo a la app" (en ellos se pueden poner fechas pasadas). */

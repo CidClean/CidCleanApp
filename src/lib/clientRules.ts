@@ -58,16 +58,16 @@ export type Jobsite = {
   walkthroughVersion: number | null;
   /** Proyecto one-time (orden 162): una sola visita, sin tarifa mensual; fecha del servicio AAAA-MM-DD. */
   oneTime?: boolean;
+  servicesClosed?: boolean;
   oneTimeOn?: string | null;
 };
 
 /**
- * D-200 (orden 162): un one-time se ve en Accounts con la etiqueta One-time hasta que pasa la fecha del servicio;
- * después, en Archived (como un jobsite terminado).
+ * D-359: ante datos ausentes, mantener visible el servicio.
  */
-export function isArchivedJobsite(j: Pick<Jobsite, 'status' | 'oneTime' | 'oneTimeOn'>, today: string): boolean {
+export function isArchivedJobsite(j: Pick<Jobsite, 'status' | 'oneTime' | 'oneTimeOn' | 'servicesClosed'>, _today: string): boolean {
   if (j.status === 'terminated') return true;
-  return Boolean(j.oneTime && j.oneTimeOn && j.oneTimeOn < today);
+  return Boolean(j.oneTime && j.servicesClosed);
 }
 
 function todayKey(d = new Date()): string {

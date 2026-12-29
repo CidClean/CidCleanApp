@@ -91,7 +91,7 @@ export function ScheduleTable({ mode, visits, days, onOpen }: Props) {
                       weight="bold"
                       color={c.person ? colors.brandText : colors.attentionText}
                     >
-                      {`${c.person ?? t.unstaffed} → ${abbreviate(c.visit.jobsite, 20)} · ${formatTime(c.visit.startsAt)}`}
+                      {`${c.person ?? t.unstaffed} → ${abbreviate(c.visit.jobsite, 20)} · ${(c.visit.pendingTime ? t.pendingTime : formatTime(c.visit.startsAt))}`}
                     </AppText>
                   </Pressable>
                 ))
@@ -188,7 +188,7 @@ export function ScheduleTable({ mode, visits, days, onOpen }: Props) {
                         <Pressable
                           key={v.id}
                           accessibilityRole="button"
-                          accessibilityLabel={`${v.jobsite} ${formatTime(v.startsAt)}`}
+                          accessibilityLabel={`${v.jobsite} ${(v.pendingTime ? t.pendingTime : formatTime(v.startsAt))}`}
                           onPress={() => onOpen(v)}
                           style={[
                             styles.box,
@@ -210,7 +210,7 @@ export function ScheduleTable({ mode, visits, days, onOpen }: Props) {
                             {abbreviate(v.jobsite)}
                           </AppText>
                           <AppText size={11} color={colors.text}>
-                            {formatTime(v.startsAt)}
+                            {(v.pendingTime ? t.pendingTime : formatTime(v.startsAt))}
                           </AppText>
                         </Pressable>
                       ))}

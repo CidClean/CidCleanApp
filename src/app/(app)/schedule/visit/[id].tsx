@@ -30,7 +30,7 @@ import {
 } from '@/lib/scheduleApi';
 import { atTime, formatMinutes, weekWarning } from '@/lib/scheduleRules';
 import { fetchLegacyJobsiteIds } from '@/lib/clientsApi';
-import { usePermissions } from '@/lib/session';
+import { useSession, usePermissions } from '@/lib/session';
 import { can } from '@/lib/visibility';
 import { sample, useTheme } from '@/theme';
 
@@ -46,6 +46,7 @@ export default function VisitScreen() {
   const { colors } = useTheme();
   const strings = useStrings();
   const t = useWorkStrings();
+  const es = useSession().locale === 'es';
   const { access } = usePermissions();
   const [visit, setVisit] = useState<ScheduleVisit | null>(null);
   const [people, setPeople] = useState<Schedulable[]>([]);
@@ -78,7 +79,7 @@ export default function VisitScreen() {
       setPeople(p.data);
       setChosen(new Set(found.staff.map((x) => x.id)));
       setDate(formatUsDate(found.day));
-      setTime(clockOf(found.startsAt));
+      setTime(found.pendingTime && !found.approved && !found.worked ? null : clockOf(found.startsAt));
       setMinutes(String(found.minutes));
     })();
     return () => {
@@ -102,7 +103,7 @@ export default function VisitScreen() {
     setBusy(true);
     setError(null);
     const startsAt = atTime(key, time.hours, time.minutes);
-    if (!locked && (startsAt.getTime() !== visit.startsAt.getTime() || mins !== visit.minutes)) {
+    if (!locked && (visit.pendingTime || startsAt.getTime() !== visit.startsAt.getTime() || mins !== visit.minutes)) {
       const r = await updateVisit(visit.id, startsAt, mins);
       if (!r.ok) {
         setBusy(false);
@@ -182,6 +183,8 @@ export default function VisitScreen() {
                 );
               })}
             </CardBlock>
+            {visit.pendingTime && !locked && <AppAlert tone="warning" text={es?'Hora por definir. Confirma la hora antes de guardar.':'Time TBD. Confirm the time before saving.'}/>}
+            {visit.overlap && <AppAlert tone="warning" text={es?'Una persona tiene visitas superpuestas.':'A staff member has overlapping visits.'}/>}
             <AppButton label={t.save} onPress={() => void save()} disabled={busy} />
             <View style={{ gap: 8, marginTop: 12 }}>
               {can(access, 'work_registrar_por_otros') && visit.day <= dayKey(new Date()) ? (

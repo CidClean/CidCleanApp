@@ -6,7 +6,7 @@ jobs:
     params:
       platform: android
       channel: preview
-      message: Aceptación verbal de quotes
+      message: D-359 Servicios y extras por Jobsite
     hooks:
       before_update:
         - run: test -n "$EXPO_PUBLIC_SUPABASE_KEY" && test "$EXPO_PUBLIC_SUPABASE_URL" = "https://noammaqhtdfgbheeiugo.supabase.co"

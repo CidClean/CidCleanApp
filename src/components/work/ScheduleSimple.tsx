@@ -127,10 +127,10 @@ export function ScheduleSimple({ onError, jobsiteId }: { onError: (text: string 
                 >
                   <View style={styles.siteh}>
                     <AppText weight="heavy" size={16} color={isToday ? '#FFFFFF' : colors.text} style={{ flexShrink: 1 }}>
-                      {v.jobsite}
+                      {v.jobsite}{v.overlap ? " · " + t.overlap : ""}
                     </AppText>
                     <AppText size={13} color={isToday ? '#FFFFFF' : colors.text} style={{ opacity: 0.85 }}>
-                      {`${formatTime(v.startsAt)} · ${formatMinutes(v.minutes, t.hours)}`}
+                      {`${(v.pendingTime ? t.pendingTime : formatTime(v.startsAt))} · ${formatMinutes(v.minutes, t.hours)}`}
                     </AppText>
                   </View>
                   <View style={styles.people}>
@@ -154,7 +154,7 @@ export function ScheduleSimple({ onError, jobsiteId }: { onError: (text: string 
               {editing.jobsite}
             </AppText>
             <AppText size={13} color={colors.secondary} style={{ marginTop: -6 }}>
-              {`${dayLabel(editing.day)} · ${formatTime(editing.startsAt)} · ${formatMinutes(editing.minutes, t.hours)}`}
+              {`${dayLabel(editing.day)} · ${(editing.pendingTime ? t.pendingTime : formatTime(editing.startsAt))} · ${formatMinutes(editing.minutes, t.hours)}`}
             </AppText>
             {dialogError ? <AppAlert tone="error" text={dialogError} /> : null}
             <View>

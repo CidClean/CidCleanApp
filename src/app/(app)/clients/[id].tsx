@@ -188,7 +188,7 @@ export default function ClientScreen() {
                     key={j.id}
                     title={j.name}
                     detail={j.address}
-                    right={<Chip label={c.status[j.status]} tone={statusTone(j.status)} />}
+                    right={<Chip label={j.oneTime && j.status === "active" ? c.list.oneTime : c.status[j.status]} tone={statusTone(j.status)} />}
                     last={i === jobsites.length - 1}
                     onPress={() => router.push({ pathname: '/jobsites/[id]', params: { id: j.id } })}
                   />

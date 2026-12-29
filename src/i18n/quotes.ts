@@ -28,7 +28,7 @@ export const quotesEs = {
   extraRow: (version: string) => `Extra · versión ${version}`, // D-200
   totalOnce: 'Total', // D-200
   serviceDate: 'Fecha del servicio', // D-200 (D-238)
-  serviceDateNote: 'Si el cliente lo acepta, se suma al ingreso esperado del mes del servicio; sin fecha, al mes en que lo acepte.', // D-200
+  serviceDateNote: 'Si el cliente lo acepta, se suma al ingreso esperado del mes del servicio.', // D-200
   errorNewExtra: 'No se pudo crear el quote. Inténtalo otra vez.', // D-200
   noQuoteYet: 'Sin quote', // D-208
   needWalkthrough: 'El quote se arma cuando el walkthrough del sitio esté cerrado.', // D-208
@@ -150,7 +150,7 @@ export const quotesEn: QuoteStrings = {
   extraRow: (version: string) => `Extra · version ${version}`,
   totalOnce: 'Total',
   serviceDate: 'Service date',
-  serviceDateNote: "If the client accepts it, it's added to the expected income of the service month; with no date, to the month it's accepted.",
+  serviceDateNote: "If the client accepts it, it's added to the expected income of the service month.",
   errorNewExtra: "The quote couldn't be created. Try again.",
   noQuoteYet: 'No quote',
   needWalkthrough: "The quote is built once the site's walkthrough is closed.",

@@ -124,16 +124,16 @@ describe('Portal: vista del one-time', () => {
   });
 });
 
-describe('Accounts: one-time hasta la fecha, luego Archived (D-200)', () => {
+describe('Accounts: cierre por servicio (D-359)', () => {
   const j = (over: Partial<Jobsite>): Jobsite => ({
     id: 'j', clientId: 'c', clientName: 'Maria', clientLegacy: false, name: 'Casa', address: '', plusCode: null, contactName: null, contactPhone: null,
     contactEmail: null, emergencyName: null, emergencyPhone: null, emergencyRelation: null, emergencyEmail: null, frequency: null,
     estHoursPerVisit: null, visitsPerMonth: null, startDate: null, status: 'active', walkthroughVersion: null, ...over,
   });
-  it('archivado después de su fecha; no suma tarifa mensual', () => {
+  it('no archiva por fecha ni suma tarifa mensual', () => {
     expect(isArchivedJobsite(j({ oneTime: true, oneTimeOn: '2026-11-28' }), '2026-11-28')).toBe(false);
-    expect(isArchivedJobsite(j({ oneTime: true, oneTimeOn: '2026-11-28' }), '2026-11-29')).toBe(true);
-    const groups = [{ clientId: 'c', clientName: 'Maria', legacy: false, accountProvider: false, jobsites: [j({ id: 'a', oneTime: true, oneTimeOn: '2026-11-01' }), j({ id: 'b' })] }];
+    expect(isArchivedJobsite(j({ oneTime: true, oneTimeOn: '2026-11-28' }), '2026-11-29')).toBe(false);
+    const groups = [{ clientId: 'c', clientName: 'Maria', legacy: false, accountProvider: false, jobsites: [j({ id: 'a', oneTime: true, servicesClosed: true, oneTimeOn: '2026-11-01' }), j({ id: 'b' })] }];
     const r = splitAccounts(groups, '2026-11-20');
     expect(r.active[0].jobsites.map((x) => x.id)).toEqual(['b']);
     expect(r.archived[0].jobsites.map((x) => x.id)).toEqual(['a']);
