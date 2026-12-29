@@ -1,4 +1,5 @@
 import {
+  canAcceptVerbally,
   cleanRecipients,
   computeTotals,
   frequencyText,
@@ -124,4 +125,18 @@ describe('descripción opcional de cada línea (D-251; máximo 200, D-200)', () 
     expect(r.lines.services[0].description).toBe('Detalle');
     expect(r.lines.services[1].description).toBeUndefined();
   });
+});
+
+it('exige rol administrativo y una versión enviada aún abierta y vigente', () => {
+  const now = Date.parse('2026-12-29T10:00:00Z');
+  const sent = toVersion({ status: 'sent', sent_at: new Date(now - 1000).toISOString() });
+  expect(canAcceptVerbally(sent, true, now)).toBe(true);
+  expect(canAcceptVerbally({ ...sent, status: 'viewed' }, true, now)).toBe(true);
+  expect(canAcceptVerbally(sent, false, now)).toBe(false);
+  expect(canAcceptVerbally(null, true, now)).toBe(false);
+  expect(canAcceptVerbally({ ...sent, expiresAt: new Date(now).toISOString() }, true, now)).toBe(false);
+  expect(canAcceptVerbally(sent, true, now + 30 * 86400000)).toBe(false);
+  for (const status of ['expired', 'superseded', 'draft', 'accepted', 'rejected', 'changes_requested'] as const) {
+    expect(canAcceptVerbally({ ...sent, status }, true, now)).toBe(false);
+  }
 });

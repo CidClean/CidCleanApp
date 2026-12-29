@@ -54,6 +54,8 @@ El quote se arma desde el walkthrough y se envía por email a un portal seguro d
 - **SOW:** se genera en la app con la Parte A del abogado, llenado desde el walkthrough y el quote, editable antes de enviar y con aclaraciones propias del sitio; es el mismo SOW del contrato (D-317, D-318). El cliente está obligado a leerlo antes de poder decidir.
 - **Descargas:** el cliente puede descargar el quote y el SOW.
 - **Acepta:** se registran nombre y cargo de quien acepta.
+- **Flujo verbal (D-355):** Marcar el quote como aceptado verbalmente sin preguntas adicionales. Mantener el flujo habitual de servicios recurrentes y one-time. El trabajo se registra como realizado por el proceso habitual y el pago queda pendiente de recibir. La aceptación no registra un cobro.
+- **Aceptación verbal (D-354):** Para convertir un lead en cliente por aceptación verbal se exige un quote enviado y vigente. Solo se puede aceptar esa versión, por el monto exacto enviado, sin editarlo. Se excluyen los quotes expirados y la conversión directa sin quote.
 - **Rechaza:** se pide el motivo, de la misma lista que los motivos de lead perdido, y una nota opcional.
 - **Negociación:** se envía una nueva versión (1.1, 1.2...) y las anteriores quedan guardadas.
 - **Vigencia:** 30 días por defecto, editable en cada quote. Al vencer pasa a Expirado, y el lead recuerda el seguimiento antes de que venza.

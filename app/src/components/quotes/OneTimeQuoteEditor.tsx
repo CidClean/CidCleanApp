@@ -1,3 +1,5 @@
+import { acceptQuoteVerbally } from '@/lib/quotesApi';
+import { canAcceptVerbally } from '@/lib/quoteRules';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -56,8 +58,8 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
   const strings = useStrings();
   const q = useQuoteStrings();
   const s = useSalesStrings();
-  const { can } = usePermissions();
-  const { locale } = useSession();
+  const { can, isSuperAdmin } = usePermissions();
+  const { locale, profile } = useSession();
   const canEdit = can('quotes_editar') && can('quotes_ver_precios');
   const canSend = can('quotes_enviar');
   const [data, setData] = useState<OneTimeQuote | null>(null);
@@ -89,6 +91,7 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
   );
 
   const latest = data?.versions[0] ?? null;
+  const verbalAllowed = canAcceptVerbally(latest, isSuperAdmin || profile?.role === 'admin');
   const actions = quoteActions(latest, { edit: canEdit, send: canSend });
   const set = <K extends keyof OneTimeForm>(k: K, v: OneTimeForm[K]) => form && setForm({ ...form, [k]: v });
 
@@ -143,6 +146,18 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
     setBusy(false);
   }
 
+  async function onVerbal() {
+    if (busy || !latest || !verbalAllowed) return;
+    setBusy(true);
+    try {
+      const ok = await acceptQuoteVerbally(latest.id);
+      await load();
+      setNotice(ok ? { tone: 'ok', text: q.verbal } : { tone: 'error', text: q.verbalError });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onResend() {
     if (busy || !latest) return;
     setBusy(true);
@@ -179,7 +194,7 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
         {latest && latest.status !== 'draft' ? (
           <View style={{ gap: 6, marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Chip label={q.status[latest.status]} tone={statusTone(latest.status)} />
+              <Chip label={latest.decision?.verbal ? q.verbal : q.status[latest.status]} tone={statusTone(latest.status)} />
               <AppText size={sample.noteSize} color={colors.secondary}>
                 {q.version(latest.version)}
               </AppText>
@@ -249,6 +264,7 @@ export function OneTimeQuoteEditor({ siteId }: { siteId: string }) {
         ) : null}
         {actions.edit ? <AppButton label={q.saveDraft} variant="outline" onPress={() => void onSave()} disabled={busy} /> : null}
         {actions.send ? <AppButton label={q.oneTime.send} onPress={() => void onSend()} disabled={busy} /> : null}
+        {verbalAllowed ? <AppButton label={q.acceptVerbal} onPress={() => void onVerbal()} disabled={busy} /> : null}
         {actions.resend ? <AppButton label={q.resend} variant="outline" onPress={() => void onResend()} disabled={busy} /> : null}
         {actions.newVersion ? (
           <AppButton label={latest?.status === 'expired' ? q.renew : q.newVersion} variant="outline" onPress={() => void onNewVersion()} disabled={busy} />

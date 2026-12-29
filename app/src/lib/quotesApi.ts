@@ -339,3 +339,12 @@ export async function saveOneTimeQuote(
     return { ok: false, reason: 'network' };
   }
 }
+
+export async function acceptQuoteVerbally(versionId: string): Promise<boolean> {
+  try {
+    const { error } = await supabase.rpc('accept_quote_verbally', { p_version: versionId });
+    return !error;
+  } catch {
+    return false;
+  }
+}

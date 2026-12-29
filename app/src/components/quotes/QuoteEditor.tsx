@@ -1,3 +1,5 @@
+import { acceptQuoteVerbally } from '@/lib/quotesApi';
+import { canAcceptVerbally } from '@/lib/quoteRules';
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { readableFileName } from "@/lib/fileName";
 import { ContractCard } from "../contract/ContractCard";
@@ -114,8 +116,8 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
   const q = useQuoteStrings();
   const sw = useSowStrings();
   const strings = useStrings();
-  const { locale } = useSession();
-  const { can } = usePermissions();
+  const { locale, profile } = useSession();
+  const { can, isSuperAdmin } = usePermissions();
   const canSee =
     can("quotes_ver") || can("quotes_editar") || can("quotes_enviar");
   const canEdit = can("quotes_editar") && can("quotes_ver_precios");
@@ -208,6 +210,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
   const latest = data?.versions[0] ?? null;
   const extra = source.kind === "extra";
   const siteName = ctx?.site ?? "";
+  const verbalAllowed = !extra && canAcceptVerbally(latest, isSuperAdmin || profile?.role === 'admin');
   const actions = quoteActions(latest, { edit: canEdit, send: canSend });
   const totals = useMemo(
     () =>
@@ -347,6 +350,18 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
         : { tone: "ok", text: q.sentOk(r.data.sent) },
     );
     setBusy(false);
+  }
+
+  async function onVerbal() {
+    if (busy || !latest || !verbalAllowed) return;
+    setBusy(true);
+    try {
+      const ok = await acceptQuoteVerbally(latest.id);
+      await load();
+      setNotice(ok ? { tone: 'ok', text: q.verbal } : { tone: 'error', text: q.verbalError });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function onResend() {
@@ -515,7 +530,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
               {q.version(latest.version)}
             </AppText>
             <Chip
-              label={q.status[latest.status]}
+              label={latest.decision?.verbal ? q.verbal : q.status[latest.status]}
               tone={statusTone(latest.status)}
             />
           </View>
@@ -709,8 +724,9 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
           />
         ) : null}
 
-        {latest && (actions.resend || actions.newVersion) ? (
+        {latest && (verbalAllowed || actions.resend || actions.newVersion) ? (
           <View style={{ gap: 8, marginTop: 12 }}>
+            {verbalAllowed ? <AppButton label={q.acceptVerbal} onPress={() => void onVerbal()} disabled={busy} /> : null}
             {actions.resend ? (
               <AppButton
                 label={q.resend}
@@ -747,7 +763,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
                 }
                 right={
                   <Chip
-                    label={q.status[v.status]}
+                    label={v.decision?.verbal ? q.verbal : q.status[v.status]}
                     tone={statusTone(v.status)}
                   />
                 }
@@ -1143,12 +1159,12 @@ function SentVersion({
             {q.decision}
           </AppText>
           <AppText weight="medium">
-            {d.kind === "accepted" && d.name && d.title
+            {d.verbal ? q.verbal : d.kind === "accepted" && d.name && d.title
               ? q.acceptedBy(d.name, d.title)
               : q.status[d.kind]}
           </AppText>
           <AppText size={sample.noteSize} color={colors.secondary}>
-            {dateTime(d.at, locale)} · {d.email}
+            {dateTime(d.at, locale)}{d.email ? ' · ' + d.email : ''}
           </AppText>
           {d.reasonEs || d.reasonEn ? (
             <AppText size={sample.noteSize}>

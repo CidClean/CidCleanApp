@@ -72,6 +72,9 @@ export const quotesEs = {
   saved: 'Borrador guardado.', // D-208
   sentOk: (n: number) => (n === 1 ? 'Enviado a 1 correo.' : `Enviado a ${n} correos.`), // D-208
   sentMailFailed: 'El quote quedó enviado, pero no salió el correo a todos. Toca Reenviar correo.', // D-208
+  acceptVerbal: 'Marcar como aceptado verbalmente',
+  verbal: 'Aceptado verbalmente',
+  verbalError: 'No se pudo registrar la aceptación. Revisa el estado del quote.',
   resend: 'Reenviar correo', // D-208
   newVersion: 'Nueva versión', // D-208 (D-007)
   renew: 'Renovar', // D-208 (D-209: renovar un vencido crea versión nueva)
@@ -190,6 +193,9 @@ export const quotesEn: QuoteStrings = {
   saved: 'Draft saved.',
   sentOk: (n: number) => (n === 1 ? 'Sent to 1 email.' : `Sent to ${n} emails.`),
   sentMailFailed: "The quote was sent, but the email didn't reach everyone. Tap Resend email.",
+  acceptVerbal: 'Mark as verbally accepted',
+  verbal: 'Verbally accepted',
+  verbalError: 'Could not record acceptance. Check the quote status.',
   resend: 'Resend email',
   newVersion: 'New version',
   renew: 'Renew',

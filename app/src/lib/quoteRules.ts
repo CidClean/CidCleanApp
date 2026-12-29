@@ -18,6 +18,7 @@ export type Totals = { subtotal: number; discount: number; tax: number; total: n
 export type Frequency = { kind: 'daily' | 'weekly' | 'other'; days: number[]; other: string };
 
 export type QuoteDecision = {
+  verbal?: boolean;
   kind: 'accepted' | 'rejected' | 'changes_requested';
   name: string | null;
   title: string | null;
@@ -271,6 +272,7 @@ export function toVersion(r: Record<string, unknown>): QuoteVersion {
     decidedAt: (r.decided_at as string | null) ?? null,
     decision: d
       ? {
+          verbal: d.verbal === true,
           kind: d.kind as QuoteDecision['kind'],
           name: (d.name as string | null) ?? null,
           title: (d.title as string | null) ?? null,
@@ -310,4 +312,11 @@ export function oneTimeFormFrom(v: QuoteVersion | null): OneTimeForm {
     scope: v?.scope ?? '',
     validDays: v?.validDays ?? 30,
   };
+}
+
+// D-354, D-356. El servidor vuelve a comprobar la versión bajo bloqueo.
+export function canAcceptVerbally(latest: QuoteVersion | null, admin: boolean, now = Date.now()): boolean {
+  if (!admin || !latest?.sentAt || !['sent', 'viewed'].includes(latest.status)) return false;
+  const limit = Date.parse(latest.sentAt) + 30 * 86400000;
+  return now < (latest.expiresAt ? Math.min(limit, Date.parse(latest.expiresAt)) : limit);
 }

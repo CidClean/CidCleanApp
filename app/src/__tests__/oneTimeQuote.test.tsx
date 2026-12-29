@@ -20,11 +20,13 @@ jest.mock('@/i18n/useStrings', () => ({ useStrings: () => require('@/i18n').getS
 jest.mock('@/i18n/useQuoteStrings', () => ({ useQuoteStrings: () => require('@/i18n/quotes').getQuoteStrings('es') }));
 jest.mock('@/i18n/useSalesStrings', () => ({ useSalesStrings: () => require('@/i18n/sales').salesEs }));
 
+const mockVerbal = jest.fn();
 const mockFetch = jest.fn();
 const mockEnsure = jest.fn();
 const mockSave = jest.fn();
 const mockSend = jest.fn();
 jest.mock('@/lib/quotesApi', () => ({
+  acceptQuoteVerbally: (...a: unknown[]) => mockVerbal(...a),
   fetchOneTimeQuote: (...a: unknown[]) => mockFetch(...a),
   ensureOneTimeQuote: (...a: unknown[]) => mockEnsure(...a),
   saveOneTimeQuote: (...a: unknown[]) => mockSave(...a),
@@ -137,4 +139,16 @@ describe('Accounts: one-time hasta la fecha, luego Archived (D-200)', () => {
     expect(r.archived[0].jobsites.map((x) => x.id)).toEqual(['a']);
     expect(monthlyTotal([j({ id: 'a', oneTime: true })], new Map([['a', 480]]))).toBe(0);
   });
+});
+
+it('acepta verbalmente en un paso y solo envía el ID de la versión', async () => {
+  const sent = { ...draft, status: 'sent', sentAt: new Date().toISOString() };
+  mockFetch.mockResolvedValueOnce({ ok: true, data: { ...base, versions: [sent] } })
+    .mockResolvedValue({ ok: true, data: { ...base, versions: [{ ...sent, status: 'accepted', decision: { verbal: true } }] } });
+  mockVerbal.mockResolvedValue(true);
+  await render(<OneTimeQuoteEditor siteId="s1" />);
+  await fireEvent.press(await screen.findByText('Marcar como aceptado verbalmente'));
+  await waitFor(() => expect(mockVerbal).toHaveBeenCalledWith('v1'));
+  expect(screen.queryByText('Marcar como aceptado verbalmente')).toBeNull();
+  expect(mockSend).not.toHaveBeenCalled();
 });
