@@ -32,6 +32,8 @@ import {
   QuickActions,
 } from "@/components/clients/JobsiteParts";
 import { TerminatedPanel } from "@/components/clients/TerminatedPanel";
+import { servicesFor } from "@/lib/punctualApi";
+import type { ServiceList } from "@/lib/punctual";
 import { JobsiteServices } from "@/components/quotes/JobsiteServices";
 import { JobsiteExtras } from "@/components/quotes/JobsiteExtras";
 import { ContractCard } from "@/components/contract/ContractCard";
@@ -110,7 +112,8 @@ export default function JobsiteScreen() {
   const strings = useStrings();
   const c = useClientsStrings();
   const { locale } = useSession();
-  const { access } = usePermissions();
+  const { access, can: permitted } = usePermissions();
+  const [services, setServices] = useState<ServiceList | null>(null);
   const [jobsite, setJobsite] = useState<Jobsite | null>(null);
   const [rate, setRate] = useState<number | null>(null);
   const [margin, setMargin] = useState<Margin | null>(null);
@@ -130,8 +133,12 @@ export default function JobsiteScreen() {
       return;
     }
     setFailed(false);
+    if (r.data.oneTime) setServices(await servicesFor(id));
     setJobsite(r.data);
-    if (seesRate) {
+    if (r.data.oneTime) {
+      setRate(null);
+      setMargin(null);
+    } else if (seesRate) {
       const [rt, m] = await Promise.all([fetchRate(id), fetchMargin(id)]);
       if (rt.ok) setRate(rt.data);
       if (m.ok) setMargin(m.data);
@@ -150,6 +157,17 @@ export default function JobsiteScreen() {
   const day = (key: string) =>
     formatDate(dateFromKey(key).toISOString(), locale);
   const menuActions = jobsite && canChangeStatus(access) ? statusMenuActions(jobsite.status) : [];
+  const recurring = jobsite?.oneTime && jobsite.status === "active" && services?.commercial &&
+    services.lead && services.site && canAny(access, ["quotes_ver","quotes_editar","quotes_enviar"]) &&
+    (services.walked || permitted("walkthroughs_hacer"));
+  const openSchedule = () => {
+    if (jobsite?.oneTime && permitted("schedule_ver_editar") && services?.services.length) {
+      const [v] = services.services;
+      if (services.services.length === 1 && v.visit && v.day) {
+        router.push({ pathname: "/schedule/visit/[id]", params: { id: v.visit, day: v.day } });
+      } else setTab("staff");
+    } else router.push("/schedule/all");
+  };
   const actionLabel = (s: JobsiteStatus) =>
     s === "terminated" ? c.detail.terminate : s === "paused" ? c.detail.pause : c.detail.resume;
 
@@ -188,7 +206,7 @@ export default function JobsiteScreen() {
             : undefined
         }
         extra={
-          menuActions.length > 0 ? (
+          menuActions.length > 0 || recurring ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={c.detail.menu}
@@ -271,8 +289,7 @@ export default function JobsiteScreen() {
                   key: "schedule",
                   icon: "calendar",
                   label: c.detail.schedule,
-                  // Schedule no tiene filtro por jobsite: abre el Schedule actual (D-340).
-                  onPress: seesSchedule ? () => router.push("/schedule/all") : undefined, // D-345: se abre encima; volver regresa al jobsite
+                  onPress: seesSchedule ? openSchedule : undefined, // D-345: se abre encima; volver regresa al jobsite
                 },
               ]}
             />
@@ -288,6 +305,7 @@ export default function JobsiteScreen() {
             />
             {tab === "summary" ? (
               <Summary
+                services={services}
                 jobsite={jobsite}
                 c={c}
                 rate={rate}
@@ -305,7 +323,9 @@ export default function JobsiteScreen() {
                 <AppText weight="bold" size={15} style={{ marginBottom: 8 }}>
                   {c.detail.scheduleTitle}
                 </AppText>
-                <Staff jobsite={jobsite} c={c} day={day} onChanged={load} />
+                {jobsite.oneTime ? <JobsiteServices jobsite={jobsite.id} oneTime staffOnly supplied={services}
+                  active={jobsite.status === "active"} onChanged={load} formatDay={day} /> :
+                  <Staff jobsite={jobsite} c={c} day={day} onChanged={load} />}
               </View>
             ) : null}
           </>
@@ -314,6 +334,17 @@ export default function JobsiteScreen() {
 
       {/* Menú ⋯: Pausar / Reanudar / Terminar con la lógica del selector de antes (D-056, D-210). */}
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+        {recurring && services && (
+          <Pressable accessibilityRole="button" style={{ padding: 16 }} onPress={() => {
+            setMenuOpen(false);
+            const lead = services.lead!, site = services.site!;
+            if (services.walked) router.push({ pathname: "/leads/[id]/quote/[siteId]", params: { id: lead, siteId: site } });
+            else router.push({ pathname: "/walkthrough/new", params: { lead, site } });
+          }}>
+            <AppText>{services.walked ? (locale === "es" ? "Quote recurrente" : "Recurring quote") :
+              (locale === "es" ? "Walkthrough para servicio recurrente" : "Walkthrough for recurring service")}</AppText>
+          </Pressable>
+        )}
         {menuActions.map((s, i) => (
           <Pressable
             key={s}
@@ -379,6 +410,7 @@ export default function JobsiteScreen() {
 // --- Resumen ------------------------------------------------------------------------------------------------
 
 function Summary({
+  services,
   jobsite,
   c,
   rate,
@@ -388,6 +420,7 @@ function Summary({
   seesSchedule,
   onChanged,
 }: {
+  services: ServiceList | null;
   jobsite: Jobsite;
   c: ClientsStrings;
   rate: number | null;
@@ -411,6 +444,8 @@ function Summary({
     isDirectJobsite(jobsite) &&
     canCreateLegacy(access) &&
     jobsite.status !== "terminated";
+  const service = services?.services.find(s => !s.closed) ?? services?.services[0];
+  const serviceMonth = (service?.month ?? service?.day ?? jobsite.oneTimeOn)?.slice(0, 7);
   const freq = readableFrequency(jobsite.frequency, {
     daily: c.form.daily,
     other: c.form.other,
@@ -464,10 +499,14 @@ function Summary({
   return (
     <View>
       {/* Tarjeta del mes (D-340); las cifras de pagos solo con permiso, igual que antes. */}
+      {jobsite.oneTime && canSeeRate(access) && serviceMonth &&
+        <MonthCard key={jobsite.id + serviceMonth} serviceMonth={serviceMonth} jobsiteId={jobsite.id} rate={null} margin={null} c={c} />}
+      {jobsite.oneTime && <JobsiteServices jobsite={jobsite.id} oneTime supplied={services} formatDay={day}
+        onChanged={onChanged} active={jobsite.status === "active"} />}
       {!jobsite.oneTime && canSeeRate(access) && jobsite.status !== "terminated" ? <MonthCard jobsiteId={jobsite.id} rate={rate} margin={margin} c={c} /> : null}
 
       {/* Tarifa con lápiz para un cliente previo o proveedor (D-210). */}
-      {rateEditable && rate !== null ? (
+      {!jobsite.oneTime && rateEditable && rate !== null ? (
         <CardBlock style={{ marginBottom: 12 }}>
           <DataRow
             label={c.jobsite.rate}
@@ -510,11 +549,11 @@ function Summary({
             <InfoRow title={emergency || none} detail={c.detail.contactEmergency} />
           </>
         )}
-        <InfoRow
+        {!jobsite.oneTime && <InfoRow
           title={freq ?? c.detail.noFrequency}
           detail={freqDetail || undefined}
           last={!jobsite.walkthroughVersion}
-        />
+        />}
         {/* Sin walkthrough no sale la fila (D-340). */}
         {jobsite.walkthroughVersion ? (
           <InfoRow
@@ -524,7 +563,7 @@ function Summary({
           />
         ) : null}
       </CardBlock>
-      {!isDirectJobsite(jobsite) && canSeeRate(access) ? (
+      {!jobsite.oneTime && !isDirectJobsite(jobsite) && canSeeRate(access) ? (
         <AppText
           size={sample.noteSize}
           color={colors.secondary}
@@ -538,7 +577,7 @@ function Summary({
       {/* Orden 162: el one-time no tiene contrato mensual (D-349). */}
       {jobsite.oneTime ? null : <ContractCard jobsiteId={jobsite.id} heading={c.detail.contract} downloadLabel={c.detail.download} />}
       {/* D-238: quotes de extra en la fila "Extras" con "+ Quote de extra" (D-340). */}
-      <JobsiteServices key={jobsite.id} jobsite={jobsite.id} onChanged={onChanged} oneTime={!!jobsite.oneTime} active={jobsite.status === "active"} />
+      {!jobsite.oneTime && <JobsiteServices key={jobsite.id} jobsite={jobsite.id} onChanged={onChanged} oneTime={false} active={jobsite.status === "active"} />}
       <JobsiteExtras
         jobsiteId={jobsite.id}
         terminated={jobsite.status === "terminated"}

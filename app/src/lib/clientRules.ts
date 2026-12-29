@@ -17,6 +17,7 @@ export const JOBSITE_STATUSES: readonly JobsiteStatus[] = ['active', 'paused', '
 export type Frequency = { kind: 'daily' | 'weekly' | 'other'; days: number[]; other?: string };
 
 export type Client = {
+  leadId?: string | null;
   id: string;
   name: string;
   legacy: boolean;

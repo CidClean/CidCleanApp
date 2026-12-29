@@ -1,5 +1,7 @@
 export type Service = {
   id: string;
+  month?: string;
+  tax?: number | null;
   kind: 'one_time' | 'extra';
   label: string;
   day: string | null;
@@ -36,5 +38,20 @@ export function serviceState(
 export function serviceMargin(s: Service) {
   if (s.amount === null || s.labor === null || !s.expenses) return null;
   const costs = s.expenses.reduce((sum, e) => sum + (e.linked ? e.amount : 0), 0);
-  return { costs, margin: s.amount - s.labor - costs };
+  return { costs, margin: s.amount - (s.tax ?? 0) - s.labor - costs };
+}
+
+export function servicePercentages({
+  profit,
+  staff,
+  expenses,
+}: {
+  profit: number;
+  staff: number;
+  expenses: number;
+}) {
+  const net = profit + staff + expenses;
+  return net > 0
+    ? { margin: Math.round((100 * profit) / net), staffShare: Math.round((100 * staff) / net) }
+    : null;
 }

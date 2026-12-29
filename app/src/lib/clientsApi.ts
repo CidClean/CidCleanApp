@@ -31,7 +31,7 @@ async function run<T>(fn: () => Promise<ClientsResult<T>>): Promise<ClientsResul
   }
 }
 
-type ClientRow = AddressRow & { id: string; name: string; legacy: boolean; account_provider?: boolean; phone: string | null; email: string | null; address: string | null; notes: string | null };
+type ClientRow = AddressRow & { lead_id?: string | null; id: string; name: string; legacy: boolean; account_provider?: boolean; phone: string | null; email: string | null; address: string | null; notes: string | null };
 type JobsiteRow = AddressRow & {
   id: string;
   one_time?: boolean | null;
@@ -66,7 +66,7 @@ const num = (v: number | string | null) => (v === null ? null : Number(v));
 export function rowToClient(r: ClientRow): Client {
   const a = addressFromRow(r);
   return {
-    id: r.id, name: r.name, legacy: r.legacy, accountProvider: r.account_provider ?? false, phone: r.phone, email: r.email,
+    id: r.id, leadId: r.lead_id, name: r.name, legacy: r.legacy, accountProvider: r.account_provider ?? false, phone: r.phone, email: r.email,
     address: a.line || null, addressParts: a.parts, addressNeedsReview: a.needsReview, notes: r.notes,
   };
 }
@@ -113,7 +113,7 @@ export const fetchClients = () =>
 
 export const fetchClient = (id: string) =>
   run<Client>(async () => {
-    const { data, error } = await supabase.from('clients').select('id, name, legacy, account_provider, phone, email, address, address_line1, address_line2, city, state, zip, address_needs_review, notes').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('clients').select('id, lead_id, name, legacy, account_provider, phone, email, address, address_line1, address_line2, city, state, zip, address_needs_review, notes').eq('id', id).maybeSingle();
     if (error) return { ok: false, reason: failureFrom(error.code, error.message) };
     if (!data) return { ok: false, reason: 'not_found' };
     return { ok: true, data: rowToClient(data as ClientRow) };

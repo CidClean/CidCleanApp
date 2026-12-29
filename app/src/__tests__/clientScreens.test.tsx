@@ -288,3 +288,30 @@ describe('Pago (D-061, D-096)', () => {
     await waitFor(() => expect(mockSetPay).toHaveBeenCalledWith('a1', expect.objectContaining({ kind: 'fixed' })));
   });
 });
+
+test('D-360: el resumen puntual abre la cuenta del mes y la visita, sin acciones duplicadas', async () => {
+  Object.assign(jobsite, { oneTime: true });
+  const api = require('@/lib/punctualApi');
+  const services = jest.spyOn(api, 'servicesFor').mockResolvedValue({
+    today: '2026-12-29', site: 'site', lead: 'lead',
+    services: [{ id: 'svc', kind: 'one_time', visit: 'visit', day: '2026-12-28', month: '2026-12-01',
+      done: true, amount: 848, labor: 160, paid: null, version: '1.1', staff: 'Ana, Luis' }],
+  });
+  require('@/lib/accountingApi').fetchDashboard.mockResolvedValueOnce({
+    ok: true, data: { expected: 848, received: 0, staff: 160, expenses: 24.3, profit: 615.7 },
+  });
+  try {
+    await render(<JobsiteScreen />);
+    expect(await screen.findByText('77%')).toBeTruthy();
+    expect(screen.getByText('$160')).toBeTruthy();
+    expect(screen.getByText('Realizado')).toBeTruthy();
+    expect(screen.queryByText('Vincular gastos')).toBeNull();
+    await fireEvent.press(screen.getByText('$848'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/accounting', params: { jobsite: 'j1', from: '2026-12', to: '2026-12' } });
+    await fireEvent.press(screen.getByLabelText('Schedule'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/schedule/visit/[id]', params: { id: 'visit', day: '2026-12-28' } });
+  } finally {
+    services.mockRestore();
+    Reflect.deleteProperty(jobsite, 'oneTime');
+  }
+});

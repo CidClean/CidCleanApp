@@ -11,6 +11,8 @@ import { getDocumentsLibraryStrings } from '@/i18n/documentsLibrary';
 import type { ClientsStrings } from '@/i18n/clients';
 import { useAccountingStrings } from '@/i18n/useAccountingStrings';
 import { useStrings } from '@/i18n/useStrings';
+import { servicePercentages } from '@/lib/punctual';
+import type { DashboardFigures } from '@/lib/accountingRules';
 import { fetchDashboard } from '@/lib/accountingApi';
 import { accountingAccess, monthKeyOf } from '@/lib/accountingRules';
 import { monthMargin, type Jobsite } from '@/lib/clientRules';
@@ -88,30 +90,37 @@ export function DetailTabs<T extends string>({ tabs, value, onChange }: { tabs: 
  * con clientes_ver_tarifa; el cobrado con el dashboard por cuenta (como la tarjeta de la orden 27); el personal y el
  * margen solo con empleados_ver_pagos (jobsite_margin solo devuelve el costo con ese permiso). Abre Accounting.
  */
-export function MonthCard({ jobsiteId, rate, margin, c }: { jobsiteId: string; rate: number | null; margin: Margin | null; c: ClientsStrings }) {
+export function MonthCard({ jobsiteId, rate, margin, c, serviceMonth }: { serviceMonth?: string; jobsiteId: string; rate: number | null; margin: Margin | null; c: ClientsStrings }) {
   const router = useRouter();
   const { colors, status } = useTheme();
   const a = useAccountingStrings();
   const { access } = usePermissions();
   const allowed = accountingAccess(access).account;
-  const month = monthKeyOf(new Date());
-  const [received, setReceived] = useState<number | null>(null);
+  const month = serviceMonth ?? monthKeyOf(new Date());
+  const { locale } = useSession();
+  const [dashboard, setDashboard] = useState<DashboardFigures | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       if (!allowed) return;
       let cancelled = false;
-      void fetchDashboard({ from: month, to: month }, jobsiteId).then((r) => !cancelled && r.ok && setReceived(r.data.received));
+      void fetchDashboard({ from: month, to: month }, jobsiteId).then((r) => !cancelled && setDashboard(r.ok ? r.data : null));
       return () => {
         cancelled = true;
       };
     }, [allowed, jobsiteId, month]),
   );
 
-  if (rate === null) return null;
-  const staff = margin?.cost ?? null;
-  const m = monthMargin(rate, staff);
-  const figures: { value: string; label: string }[] = [{ value: wholeMoney(rate), label: c.detail.rate }];
+  if (serviceMonth) {
+    if (!allowed) return null;
+    rate = dashboard?.expected ?? null;
+    margin = null;
+  }
+  if (rate === null && !serviceMonth) return null;
+  const received = dashboard?.received ?? null;
+  const staff = serviceMonth ? dashboard?.staff ?? null : margin?.cost ?? null;
+  const m = serviceMonth ? (dashboard && servicePercentages(dashboard)) : monthMargin(rate!, staff);
+  const figures: { value: string; label: string }[] = [{ value: rate === null ? "—" : wholeMoney(rate), label: serviceMonth ? (locale === "es" ? "Servicio" : "Service") : c.detail.rate }];
   if (received !== null) figures.push({ value: wholeMoney(received), label: c.detail.received });
   if (staff !== null) figures.push({ value: wholeMoney(staff), label: c.detail.staff });
   if (m) figures.push({ value: `${m.margin}%`, label: c.detail.margin });
@@ -149,7 +158,7 @@ export function MonthCard({ jobsiteId, rate, margin, c }: { jobsiteId: string; r
             />
           </View>
           <AppText size={12} color={colors.secondary}>
-            {c.detail.staffShare(m.staffShare)}
+            {serviceMonth ? (locale === "es" ? "Personal sobre ingreso sin impuesto" : "Staff share of pre-tax income") + " · " + m.staffShare + "%" : c.detail.staffShare(m.staffShare)}
           </AppText>
         </>
       ) : null}

@@ -25,7 +25,7 @@ export const accountingEs = {
   // Dashboard (D-068, D-215)
   profitMonth: 'Profit del mes', // APROBADO (muestra D-226: "Profit del mes")
   profitRange: 'Profit del periodo', // D-200
-  profitNote: 'Sobre lo esperado', // D-200 (D-215: profit sobre lo esperado)
+  profitNote: 'Sobre lo esperado sin impuesto de servicios puntuales', // D-200 (D-215: profit sobre lo esperado)
   receivedPending: (r: string, p: string) => `Recibido ${r} · Pendiente ${p}`, // APROBADO (muestra ronda 7)
   income: 'Ingresos', // APROBADO (D-068)
   staff: 'Personal', // APROBADO (D-068)
@@ -177,7 +177,7 @@ export const accountingEn: AccountingStrings = {
   chooseAccount: 'Choose an account',
   profitMonth: 'Profit this month',
   profitRange: 'Profit for the period',
-  profitNote: 'On expected income',
+  profitNote: 'Expected income excluding one-time service tax',
   receivedPending: (r: string, p: string) => `Received ${r} · Pending ${p}`,
   income: 'Income',
   staff: 'Staff',
