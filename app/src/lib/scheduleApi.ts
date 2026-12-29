@@ -72,6 +72,8 @@ export type ScheduleVisit = {
   day: string;
   startsAt: Date;
   minutes: number;
+  pendingTime?: boolean;
+  overlap?: boolean;
   generated: boolean;
   approved: boolean;
   worked: boolean;
@@ -91,6 +93,8 @@ export const fetchSchedule = (from: string, to: string) =>
       day: string;
       starts_at: string;
       minutes: number;
+      pending_time?: boolean;
+      overlap?: boolean;
       generated: boolean;
       approved: boolean;
       worked: boolean;
@@ -103,6 +107,8 @@ export const fetchSchedule = (from: string, to: string) =>
       day: r.day,
       startsAt: new Date(r.starts_at),
       minutes: r.minutes,
+      pendingTime: r.pending_time,
+      overlap: r.overlap,
       generated: r.generated,
       approved: r.approved,
       worked: r.worked,

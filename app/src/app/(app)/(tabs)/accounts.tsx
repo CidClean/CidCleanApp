@@ -186,7 +186,7 @@ function ClientCard({
           </AppText>
           <View style={styles.chips}>
             {card.accountProvider ? <Chip label={c.accountProvider} /> : null}
-            {archived ? <Chip label={card.inactiveClient ? c.list.inactiveClient : c.list.terminated} tone="neutral" /> : null}
+            {archived && !card.jobsites.some(j => j.servicesClosed) ? <Chip label={card.inactiveClient ? c.list.inactiveClient : c.list.terminated} tone="neutral" /> : null}
           </View>
         </View>
         {!archived && seesRate ? (
@@ -228,7 +228,7 @@ function SiteRow({ j, archived, rate, atRisk, info }: { j: Jobsite; archived: bo
       ? [j.oneTimeOn ? date(j.oneTimeOn) : null, info ? c.list.staff(info.staff) : null].filter(Boolean).join(' · ')
       : [freq, info ? c.list.staff(info.staff) : null, j.startDate ? c.list.since(date(j.startDate)) : null].filter(Boolean).join(' · ');
   }
-  // Orden 162 (D-200): el proyecto one-time lleva la etiqueta One-time mientras no pasa su fecha.
+  // D-359: el cierre depende de la realización y el cobro.
   const chip = !archived && j.oneTime ? (
     <Chip label={c.list.oneTime} tone="brand" />
   ) : !archived && (j.status !== 'active' || atRisk) ? (

@@ -32,6 +32,7 @@ import {
   QuickActions,
 } from "@/components/clients/JobsiteParts";
 import { TerminatedPanel } from "@/components/clients/TerminatedPanel";
+import { JobsiteServices } from "@/components/quotes/JobsiteServices";
 import { JobsiteExtras } from "@/components/quotes/JobsiteExtras";
 import { ContractCard } from "@/components/contract/ContractCard";
 import { UsDateField } from "@/components/UsDateField";
@@ -226,7 +227,7 @@ export default function JobsiteScreen() {
                 </View>
               </View>
               <Chip
-                label={atRisk ? c.atRisk : c.status[jobsite.status]}
+                label={jobsite.oneTime && jobsite.status === "active" ? c.list.oneTime : atRisk ? c.atRisk : c.status[jobsite.status]}
                 tone={atRisk ? "warning" : statusTone(jobsite.status)}
                 medium
               />
@@ -463,7 +464,7 @@ function Summary({
   return (
     <View>
       {/* Tarjeta del mes (D-340); las cifras de pagos solo con permiso, igual que antes. */}
-      {canSeeRate(access) && jobsite.status !== "terminated" ? <MonthCard jobsiteId={jobsite.id} rate={rate} margin={margin} c={c} /> : null}
+      {!jobsite.oneTime && canSeeRate(access) && jobsite.status !== "terminated" ? <MonthCard jobsiteId={jobsite.id} rate={rate} margin={margin} c={c} /> : null}
 
       {/* Tarifa con lápiz para un cliente previo o proveedor (D-210). */}
       {rateEditable && rate !== null ? (
@@ -537,6 +538,7 @@ function Summary({
       {/* Orden 162: el one-time no tiene contrato mensual (D-349). */}
       {jobsite.oneTime ? null : <ContractCard jobsiteId={jobsite.id} heading={c.detail.contract} downloadLabel={c.detail.download} />}
       {/* D-238: quotes de extra en la fila "Extras" con "+ Quote de extra" (D-340). */}
+      <JobsiteServices key={jobsite.id} jobsite={jobsite.id} onChanged={onChanged} oneTime={!!jobsite.oneTime} active={jobsite.status === "active"} />
       <JobsiteExtras
         jobsiteId={jobsite.id}
         terminated={jobsite.status === "terminated"}

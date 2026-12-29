@@ -67,6 +67,7 @@ begin
   insert into clients (name, legacy) values ('Cliente Extra', true) returning id into cli;
   insert into jobsites (client_id, name, address, contact_email, frequency, start_date)
   values (cli, 'Sede Extra', '9 Bay St, Naples', 'Contacto@Prueba.local', '{"kind":"daily","days":[]}', '2026-10-01') returning id into js;
+  update jobsites set contract_status='both_signed' where id=js;
   insert into jobsite_rates (jobsite_id, monthly_rate) values (js, 250);
   insert into jobsites (client_id, name, address, status) values (cli, 'Sede Cerrada', '1 St', 'terminated') returning id into js_off;
   jobsites_before := (select count(*) from jobsites);
@@ -112,6 +113,9 @@ begin
     (select count(*) from clients)::text || '|' || (select count(*) from jobsites)::text);
   perform pg_temp.prueba('nace la línea de extra en el mes del servicio', '2026-11-01|25.00|Jueves extra',
     (select month || '|' || amount || '|' || label from income_extras where quote_version_id = v));
+  perform pg_temp.prueba('D-359: conserva tarifa y vincula visita independiente sin cobrar', 'true',
+    (select exists(select 1 from income_extras x join visits vi on vi.id=x.visit_id join jobsite_rates rt on rt.jobsite_id=vi.jobsite_id
+      where x.quote_version_id=v and vi.jobsite_id=js and vi.local_date='2026-11-05' and not vi.generated and rt.monthly_rate=250 and x.paid_on is null))::text);
   perform pg_temp.prueba('con su fila del mes (lo calculado se genera después)', 'null',
     (select coalesce(amount::text, 'null') from income_expected where jobsite_id = js and month = '2026-11-01'));
   perform generate_accounting('2026-11-01');

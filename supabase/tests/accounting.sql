@@ -133,10 +133,18 @@ begin
   perform pg_temp.prueba('queda recibido con su fecha', 'true|2026-10-20', (select received || '|' || received_on from income_expected where id = e_oct));
   perform pg_temp.prueba('ya recibido no se ajusta', 'ERR:22023', pg_temp.valor('ing', format('select adjust_income(%L, 900, %L)::text', e_oct, 'x')));
 
-  -- Un extra aceptado después de marcar recibido queda pendiente (D-200).
+  -- D-359: los extras se cobran de forma independiente.
   insert into income_extras (jobsite_id, month, amount, label, service_date, created_at) values (ja, '2026-10-01', 50, 'Jueves extra', '2026-10-22', now() + interval '1 minute');
   perform pg_temp.prueba('total = ajuste + extra; recibido sin el extra posterior', '1100.00|50.00|1150.00|1100.00',
     (select (f).base || '|' || (f).extras || '|' || (f).total || '|' || (f).received from (select income_figures(e) f from income_expected e where id = e_oct) z));
+  perform pg_temp.valor('cobra', format('select service_receipt(%L,null,%L,null)::text',
+    (select id from income_extras where jobsite_id=ja and month='2026-10-01'), '2026-10-22'));
+  perform pg_temp.prueba('sumar solo el cobro del extra', '1150.00',
+    (select (income_figures(e)).received::text from income_expected e where id=e_oct));
+  perform pg_temp.valor('cobra', format('select service_receipt(%L,%L,null,%L)::text',
+    (select id from income_extras where jobsite_id=ja and month='2026-10-01'), '2026-10-22','Prueba'));
+  perform pg_temp.prueba('la reversión conserva el cobro de la mensualidad', '1100.00',
+    (select (income_figures(e)).received::text from income_expected e where id=e_oct));
   perform pg_temp.prueba('la lista de ingresos trae el extra', '1',
     pg_temp.valor('ing', format('select jsonb_array_length(x->''extras'') from jsonb_array_elements(list_income(%L, %L, %L)) x where x->>''id'' = %L', '2026-10-01', '2026-10-01', ja, e_oct)));
   perform pg_temp.prueba('ver ingresos exige ver tarifa', 'ERR:42501', pg_temp.valor('nada', format('select list_income(%L, %L)::text', '2026-10-01', '2026-10-01')));

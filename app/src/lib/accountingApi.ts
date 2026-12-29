@@ -55,7 +55,7 @@ export function fetchDashboard(p: Period, jobsiteId: string | null): Promise<Api
   });
 }
 
-export type IncomeExtra = { id: string; label: string; amount: number; serviceDate: string | null; afterReceived: boolean };
+export type IncomeExtra = { id: string; label: string; amount: number; serviceDate: string | null; paidOn?: string | null; afterReceived: boolean };
 export type IncomeRow = {
   id: string;
   jobsiteId: string;
@@ -99,6 +99,7 @@ export function fetchIncome(p: Period, jobsiteId: string | null = null): Promise
         label: String(x.label ?? ''),
         amount: n(x.amount),
         serviceDate: (x.service_date as string | null) ?? null,
+        paidOn: (x.paid_on as string | null) ?? null,
         afterReceived: x.after_received === true,
       })),
     })),

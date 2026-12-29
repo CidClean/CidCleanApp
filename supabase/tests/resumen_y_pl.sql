@@ -76,9 +76,9 @@ begin
     (js, '2025-03-01', 1060, true, '2025-03-05', '2025-03-05 12:00'),
     (js, '2025-04-01', 1060, false, null, null),
     (js, '2025-12-01', 1060, true, '2026-01-02', '2026-01-02 12:00');
-  insert into income_extras (jobsite_id, month, amount, label, quote_version_id, created_at) values
-    (js, '2025-03-01', 106, 'Extra', qv2, '2025-03-01 12:00'),
-    (js, '2025-03-01', 500, 'Extra tarde', null, '2025-03-20 12:00');
+  insert into income_extras (jobsite_id, month, amount, label, quote_version_id, created_at, paid_on) values
+    (js, '2025-03-01', 106, 'Extra', qv2, '2025-03-01 12:00', '2025-03-05'),
+    (js, '2025-03-01', 500, 'Extra tarde', null, '2025-03-20 12:00', null);
   -- Estela: fijo mensual $1,350 en agosto (cuenta terminada), un día aprobado.
   insert into jobsite_assignments (jobsite_id, profile_id, start_date, end_date) values (js, pg_temp.pid('estela'), '2025-08-01', '2025-08-31') returning id into a;
   insert into assignment_pay (assignment_id, kind, fixed_amount, fixed_period, effective_from) values (a, 'fixed', 1350, 'month', '2025-08-01');

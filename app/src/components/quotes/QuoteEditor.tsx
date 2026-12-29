@@ -210,7 +210,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
   const latest = data?.versions[0] ?? null;
   const extra = source.kind === "extra";
   const siteName = ctx?.site ?? "";
-  const verbalAllowed = !extra && canAcceptVerbally(latest, isSuperAdmin || profile?.role === 'admin');
+  const verbalAllowed = canAcceptVerbally(latest, isSuperAdmin || profile?.role === 'admin');
   const actions = quoteActions(latest, { edit: canEdit, send: canSend });
   const totals = useMemo(
     () =>
@@ -318,6 +318,7 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
   async function onSend() {
     if (busy || !latest || !draft) return;
     setShowErrors(true);
+    if (extra && !draft.serviceDate) { setNotice({tone: "error", text: q.oneTime.errorDate}); return; }
     if (
       errors?.noService ||
       errors?.lines.size ||
@@ -592,7 +593,6 @@ export function QuoteEditor({ source }: { source: QuoteSource }) {
                   label={q.serviceDate}
                   value={draft.serviceDate}
                   onChange={(d) => setDraft({ ...draft, serviceDate: d })}
-                  optional
                 />
                 <AppText size={sample.noteSize} color={colors.secondary}>
                   {q.serviceDateNote}

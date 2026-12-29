@@ -11,6 +11,7 @@ import { Chip } from '@/components/Chip';
 import { Dialog } from '@/components/Dialog';
 import { Switch } from '@/components/Switch';
 import { KeyDateField } from '@/components/UsDateField';
+import { ServiceReceipt } from '@/components/accounting/ServiceReceipt';
 import { PeriodBar } from '@/components/accounting/PeriodBar';
 import { usePeriod } from '@/components/accounting/usePeriod';
 import { Card, CardBlock } from '@/components/bento/Card';
@@ -121,7 +122,7 @@ export default function IncomeScreen() {
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <AppText weight="bold">{money(row.total)}</AppText>
-                <Chip label={row.received ? a.received : a.pending} tone={row.received ? 'success' : 'warning'} />
+                <Chip label={row.receivedAmount >= row.total ? a.received : a.pending} tone={row.receivedAmount >= row.total ? 'success' : 'warning'} />
               </View>
             </View>
             {row.adjustedAmount !== null ? (
@@ -136,7 +137,8 @@ export default function IncomeScreen() {
                   {a.extras}
                 </AppText>
                 {row.extras.map((x) => (
-                  <View key={x.id} style={styles.extra}>
+                  <View key={x.id} style={{gap:6,paddingVertical:8}}>
+                  <View style={styles.extra}>
                     <AppText size={13} style={{ flex: 1 }}>
                       {x.serviceDate ? `${x.label} · ${shortDate(`${x.serviceDate}T12:00:00`, locale)}` : x.label}
                       {x.afterReceived ? ` · ${a.extraPendingAfter}` : ''}
@@ -145,9 +147,13 @@ export default function IncomeScreen() {
                       {money(x.amount)}
                     </AppText>
                   </View>
+                  <ServiceReceipt key={x.id+(x.paidOn??'')} id={x.id} paid={x.paidOn??null} editable={acc.markReceived} refresh={load}/>
+                  </View>
                 ))}
               </View>
             ) : null}
+            {(row.amount !== null || row.adjustedAmount !== null) && <>
+            {!!row.extras.length && <AppText weight="bold">{locale==='es'?'Mensualidad':'Monthly rate'} · {money(row.base)}</AppText>}
             {acc.markReceived ? (
               <View style={styles.switchRow}>
                 <AppText size={14}>{a.received}</AppText>
@@ -168,6 +174,7 @@ export default function IncomeScreen() {
                 </AppText>
               </Pressable>
             ) : null}
+            </>}
           </CardBlock>
         ))}
       </ScrollView>

@@ -148,7 +148,7 @@ begin
     (select (generate_accounting(dia + 40) is not null)::int * 0 + count(*)::int from income_expected where jobsite_id = js and amount is not null)::text);
 
   -- P&L: cuenta el ingreso una vez cuando se marca recibido, y nada de tarifa mensual
-  update income_expected set received = true, received_on = dia, received_at = now() + interval '1 second' where jobsite_id = js;
+  update income_extras set paid_on = dia where jobsite_id = js;
   perform pg_temp.prueba('P&L: el one-time entra una vez (480, sin tarifa mensual)', '480.00',
     (select (p->>'income') from (select (pg_temp.valor('super', format('select profit_and_loss(%s)', extract(year from dia)::int)))::jsonb p) z));
 end $$;

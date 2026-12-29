@@ -4,6 +4,9 @@ import { accountingEs } from '@/i18n/accounting';
 import { notificationsEs } from '@/i18n/notifications';
 import { getQuoteStrings } from '@/i18n/quotes';
 
+const mockServiceChange = jest.fn().mockResolvedValue(true);
+jest.mock('@/lib/punctualApi', () => ({serviceChange:(...args: unknown[])=>mockServiceChange(...args)}));
+
 let mockAccess: { isSuperAdmin: boolean; permissions: Set<string> } = { isSuperAdmin: true, permissions: new Set() };
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
@@ -205,6 +208,14 @@ describe('Ingresos (D-063, D-064, D-238)', () => {
     expect(screen.getAllByText('$2,425.00').length).toBeGreaterThan(0);
     expect(screen.getByText(a.pending)).toBeTruthy();
     expect(screen.getByText(/Jueves extra/)).toBeTruthy();
+  });
+
+  test('el extra se cobra por ID sin tocar el recibo mensual', async () => {
+    await render(<IncomeScreen />);
+    await fireEvent.press(await screen.findByText('Registrar cobro'));
+    await fireEvent.press(screen.getByText('Guardar cobro'));
+    await waitFor(()=>expect(mockServiceChange).toHaveBeenCalledWith('service_receipt', expect.objectContaining({p_id:'x1',p_previous:null})));
+    expect(mockApi.received).not.toHaveBeenCalled();
   });
 
   test('el interruptor Recibido marca el ingreso con la fecha de hoy', async () => {
