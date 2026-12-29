@@ -1,4 +1,4 @@
-import { serviceState, serviceMargin, type Service } from './punctual';
+import { servicePercentages, serviceState, serviceMargin, type Service } from './punctual';
 
 const visit = { day: '2026-12-28', visit: 'v', done: false, removed: false, amount: 350, paid: null };
 const today = '2026-12-29';
@@ -23,4 +23,14 @@ test('solo descuenta gastos vinculados y no calcula con permisos insuficientes',
   expect(serviceMargin(s)).toEqual({ costs: 30, margin: 200 });
   expect(serviceMargin({ ...s, labor: null })).toBeNull();
   expect(serviceMargin({ ...s, expenses: null })).toBeNull();
+});
+test('D-360: margen sin impuesto y personal sobre la misma base', () => {
+  expect(servicePercentages({ profit: 615.7, staff: 160, expenses: 24.3 })).toEqual({
+    margin: 77,
+    staffShare: 20,
+  });
+  expect(servicePercentages({ profit: -100, staff: 100, expenses: 0 })).toBeNull();
+  expect(
+    serviceMargin({ amount: 848, tax: 48, labor: 160, expenses: [] } as unknown as Service)?.margin,
+  ).toBe(640);
 });

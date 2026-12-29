@@ -3,6 +3,7 @@ import { BrandLoading } from '@/components/brand/BrandLoading';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { JobsiteServices } from '@/components/quotes/JobsiteServices';
 import { AppAlert } from '@/components/AppAlert';
 import { AppText } from '@/components/AppText';
 import { ListRow } from '@/components/ListRow';
@@ -30,7 +31,7 @@ export default function ExpensesScreen() {
   const strings = useStrings();
   const a = useAccountingStrings();
   const { locale } = useSession();
-  const { access } = usePermissions();
+  const { access, can } = usePermissions();
   const acc = accountingAccess(access);
   const { period, setPeriod, jobsiteId } = usePeriod();
   const [rows, setRows] = useState<Expense[] | null>(null);
@@ -97,6 +98,9 @@ export default function ExpensesScreen() {
             ))}
           </CardBlock>
         ) : null}
+        {jobsiteId && acc.editExpenses && can('clientes_ver') && (
+          <JobsiteServices key={jobsiteId} jobsite={jobsiteId} expensesPeriod={period} oneTime active onChanged={load} />
+        )}
       </ScrollView>
     </View>
   );

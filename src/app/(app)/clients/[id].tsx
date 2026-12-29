@@ -24,7 +24,7 @@ import { useStrings } from '@/i18n/useStrings';
 import { canCreateLegacy, canEditClientData, canSeeAccounts, statusTone, type Client, type Jobsite } from '@/lib/clientRules';
 import { fetchClient, fetchClientContracts, fetchJobsites, setClientAccountProvider, updateClient, type ClientContractDoc } from '@/lib/clientsApi';
 import { useGoBack } from '@/lib/navigation';
-import { usePermissions } from '@/lib/session';
+import { usePermissions, useSession } from '@/lib/session';
 import { sample, useTheme } from '@/theme';
 
 /**
@@ -40,7 +40,8 @@ export default function ClientScreen() {
   const strings = useStrings();
   const c = useClientsStrings();
   const s = useSalesStrings();
-  const { access } = usePermissions();
+  const { access, can } = usePermissions();
+  const { locale } = useSession();
   const [client, setClient] = useState<Client | null>(null);
   const [jobsites, setJobsites] = useState<Jobsite[]>([]);
   const [contracts, setContracts] = useState<ClientContractDoc[]>([]);
@@ -216,6 +217,10 @@ export default function ClientScreen() {
                       ))}
                     </CardBlock>
                   </>
+                ) : null}
+                {client.leadId && can("leads_ver") && can("leads_editar") ? (
+                  <AppButton variant="outline" label={locale === "es" ? "Otra ubicación" : "Another location"}
+                    onPress={() => router.push({ pathname: "/leads/[id]/new-site", params: { id: client.leadId! } })} />
                 ) : null}
                 {(client.legacy || client.accountProvider) && canCreateLegacy(access) ? (
                   <View style={{ marginTop: 12 }}>
